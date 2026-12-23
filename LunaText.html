@@ -1,0 +1,37 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Luna Text · 원문 분리기</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1360px;padding:4vh 4%;background:#f4f5fb;color:#1d2038;font:15px/1.6 system-ui,sans-serif}header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{color:#5843c7;letter-spacing:2px;font-weight:800}small,span,p{color:#626982;font-weight:400;letter-spacing:0}h1{margin:20px 0 0;font-size:28px}p{margin:4px 0 20px}section{padding:18px;background:white;border:1px solid #e1e3ef;border-radius:16px;min-width:0;box-shadow:0 4px 16px #22204c06}button{border:0;border-radius:9px;padding:9px 14px;font:bold 14px system-ui;background:#eeeaff;color:#5038bc;cursor:pointer}button:hover{background:#dbd4ff}button:disabled{opacity:.5;cursor:default}textarea{font:16px/1.8 system-ui;width:100%;resize:vertical;height:35vh;min-height:150px;display:block;margin-top:12px;border:1px solid #e5e6f0;border-radius:10px;padding:12px;color:inherit;background:#fcfcff}textarea:focus{outline:2px solid #8773ee}#src{height:17vh}main{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}#status{padding:14px 3px;color:#5541b5}label{font-size:14px}input{accent-color:#6045d4}b{font-size:17px}span{font-size:13px} @media(max-width:850px){main{grid-template-columns:1fr}section{padding:12px}textarea{height:220px}}
+</style>
+<header>◒ LUNA TEXT <small>오프라인 · 기기 내 처리</small></header>
+<h1>원문 · 발음 · 해석 분리기</h1>
+<p>원문, 발음, 해석 순서로 한 줄씩 붙여넣으면 자동으로 분리됩니다. 결과는 직접 수정할 수 있어요.</p>
+<section><nav><b>텍스트 입력</b><label><input type="checkbox" id="english" checked> 발음 칸에도 영어 원문 유지</label><button id="clear">입력 지우기</button></nav>
+<textarea id="src" aria-label="텍스트 입력" placeholder="おはよう&#10;오하요오&#10;좋은 아침" spellcheck="false"></textarea></section>
+<div id="status" role="status"></div><main></main>
+<script>
+const $=s=>document.querySelector(s),src=$('#src'),msg=$('#status'),eng=$('#english');
+const boxes=['원문','한글 발음','해석'].map(name=>{
+const panel=document.createElement('section');$('main').append(panel);
+panel.innerHTML='<nav><b>'+name+' <span></span></b><button>전체 복사</button></nav><textarea spellcheck="false" aria-label="'+name+'" placeholder="'+name+'이 표시됩니다"></textarea>';
+const [count,btn,t]=panel.querySelectorAll('span,button,textarea');
+t.oninput=()=>{count.textContent=(t.value?t.value.split('\n').length:0)+'줄';btn.disabled=!t.value.trim()};
+btn.onclick=async()=>{try{await navigator.clipboard.writeText(t.value)}catch{t.focus();t.select();if(!document.execCommand('copy')){msg.textContent='선택한 내용을 Ctrl+C로 복사해 주세요.';return}}
+btn.textContent='복사 완료 ✓';setTimeout(()=>btn.textContent='전체 복사',1400)};
+return t});
+function splitText(){
+const rows=[],issues=[];
+for(let line of src.value.replace(/[\u200b\ufeff]/g,'').replace(/\u00a0/g,' ').split(/\r?\n/)){
+line=line.trim();if(!line||/^(?:\d+\s*(?:절|[.)])|[-—]+|\[출처\].*)$/.test(line))continue;
+const ko=/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(line),jp=/[ぁ-ヿ一-鿿]/.test(line),last=rows.at(-1);
+if(!ko||jp){rows.push([line,'','',!jp&&/[a-z]/i.test(line)]);continue}
+if(!last){issues.push('첫 줄');continue}
+if(!last[1])last[1]=line;
+else if(!last[2])last[2]=line;
+else{last[2]+=' '+line;issues.push(rows.length)}
+}
+rows.forEach((r,i)=>{if(r[3]&&eng.checked){if(!r[2])r[2]=r[1];r[1]=r[0]}else if(!r[1]||!r[2])issues.push(i+1)});
+boxes.forEach((b,i)=>{b.value=rows.map(r=>r[i]).join('\n');b.oninput()});
+msg.textContent=rows.length?'총 '+rows.length+'개 문장'+(issues.length?' · 줄 구성을 확인해 주세요 ('+[...new Set(issues)].join(', ')+')':''):'입력을 기다리고 있어요.'}
+src.oninput=eng.onchange=splitText;
+$('#clear').onclick=()=>{if(src.value&&!confirm('입력과 결과를 모두 지울까요?'))return;src.value='';splitText();src.focus()};splitText()
+</script></html>
